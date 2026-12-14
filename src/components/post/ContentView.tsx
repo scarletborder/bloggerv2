@@ -43,7 +43,7 @@ const ContentView: React.FC<ContentViewProps> = ({ content }) => {
 
   return (
     <>
-      <style>{generateContentStyles(theme)}</style>
+      <style key={theme}>{generateContentStyles(theme)}</style>
       <div
         className={`blog-content ${theme === 'dark' ? 'cm-s-yonce' : 'cm-s-duotone-light'}`}
         style={generateInlineStyles()}

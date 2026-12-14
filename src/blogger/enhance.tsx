@@ -9,6 +9,7 @@ import TableOfContents from '../components/post/TableOfContents';
 import { NativeCommentForm } from './NativeCommentForm';
 import { NativePagination } from './NativePagination';
 import { type ReactNode } from 'react';
+import { themeManager, type ThemeMode } from '../utils/themeManager';
 
 export function enhanceBlogger() {
   const content = document.querySelector<HTMLElement>('.blog-content');
@@ -30,14 +31,26 @@ export function enhanceBlogger() {
   }
   // Only enhance code blocks; Blogger retains ownership of the article DOM.
   if (content) {
-    void Promise.all([
-      import('../components/post/codeBlocks/prismHighlighter'),
-      import('../components/post/codeBlocks/cssLoader'),
-    ]).then(async ([highlighter, styles]) => {
-      const theme = document.documentElement.getAttribute('theme-mode') === 'dark' ? 'dark' : 'light';
+    let activeTheme: ThemeMode = themeManager.getTheme();
+    const syncCodeTheme = async (theme: ThemeMode) => {
+      activeTheme = theme;
+      const [{ performCompleteHighlight }, styles] = await Promise.all([
+        import('../components/post/codeBlocks/prismHighlighter'),
+        import('../components/post/codeBlocks/cssLoader'),
+      ]);
       await styles.loadThemeStyles(theme);
-      await highlighter.performCompleteHighlight(content.innerHTML);
-    })
-      .catch(error => console.error('Code highlighting unavailable', error));
+      await performCompleteHighlight(content.innerHTML);
+    };
+
+    void syncCodeTheme(activeTheme).catch(error => console.error('Code highlighting unavailable', error));
+
+    // Native posts are server-rendered HTML; re-load the Prism/CodeMirror theme
+    // stylesheets when the theme island toggles the theme on <html>.
+    const unsubscribe = themeManager.subscribe((theme) => {
+      if (theme !== activeTheme) {
+        void syncCodeTheme(theme).catch(error => console.error('Code theme update failed', error));
+      }
+    });
+    window.addEventListener('pagehide', unsubscribe, { once: true });
   }
 }
